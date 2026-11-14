@@ -17,6 +17,7 @@
         --viz-ink-muted: #9a9ab5;
         --series-income: #008300;
         --series-expense: #e66767;
+        --series-savings: #4c9aff;
         margin-top: 42px;
     }
     .viz-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 14px; }
@@ -27,6 +28,7 @@
         border-radius: 8px; padding: 7px 10px; font-size: 14px; min-width: 150px;
     }
     .viz-card { background: var(--viz-surface); border-radius: 12px; padding: 20px 22px 16px 22px; }
+    .viz-card + .viz-card { margin-top: 18px; }
     .viz-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .viz-title { font-size: 17px; font-weight: 600; color: var(--viz-ink); margin: 0; }
     .viz-sub { font-size: 13px; color: var(--viz-ink-muted); margin: 4px 0 0 0; }
@@ -291,6 +293,45 @@
         </table>
       </details>
     </div>
+
+    <!-- Savings rate and expense rate -->
+    <div class="viz-card">
+      <div class="viz-head">
+        <div>
+          <h3 class="viz-title">Weekly savings rate and expense rate</h3>
+          <p class="viz-sub">
+            Share of each week's income kept and spent, in %. Weeks run Monday
+            to Sunday; weeks with no income are skipped.
+          </p>
+        </div>
+        <div class="viz-legend">
+          <span class="key"><span class="stroke" style="background: var(--series-savings);"></span> Savings rate</span>
+          <span class="key"><span class="stroke" style="background: var(--series-expense);"></span> Expense rate</span>
+        </div>
+      </div>
+
+      <div class="viz-plot">
+        <svg id="rateChart" viewBox="0 0 820 300" preserveAspectRatio="xMidYMid meet"
+             role="img" tabindex="0"
+             aria-label="Line chart of weekly savings rate and expense rate, as a percentage of that week's income. Use the arrow keys to read each week, or open the table view below."></svg>
+        <div class="viz-tooltip" id="rateTooltip" hidden></div>
+        <div class="viz-empty" id="rateEmpty" hidden>No income in this range, so the rates cannot be worked out.</div>
+      </div>
+
+      <details class="viz-table">
+        <summary>Table view</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Week of</th>
+              <th style="text-align:right;">Savings rate</th>
+              <th style="text-align:right;">Expense rate</th>
+            </tr>
+          </thead>
+          <tbody id="rateTableBody"></tbody>
+        </table>
+      </details>
+    </div>
   </div>
 </div>
 
@@ -429,6 +470,7 @@
         chart.textContent = "";
         hideTooltip();
         renderTable();
+        renderRates();
 
         if (!view.length) {
             chart.setAttribute("hidden", "hidden");
@@ -651,14 +693,15 @@
         position(tooltip, x, geometry.yOf(Math.max(row.income, row.expense)));
     }
 
-    function position(node, svgX, svgY) {
-        var ctm = chart.getScreenCTM();
+    function position(node, svgX, svgY, svg) {
+        svg = svg || chart;
+        var ctm = svg.getScreenCTM();
         if (!ctm) { return; }
-        var point = chart.createSVGPoint();
+        var point = svg.createSVGPoint();
         point.x = svgX;
         point.y = svgY;
         var screen = point.matrixTransform(ctm);
-        var host = chart.parentNode.getBoundingClientRect();
+        var host = svg.parentNode.getBoundingClientRect();
         var left = screen.x - host.left + 14;
         var topOffset = screen.y - host.top - 10;
         if (left + node.offsetWidth > host.width) {
@@ -707,9 +750,283 @@
         }
     });
 
+    // ---- Savings rate and expense rate ---------------------------------
+    // Both are shares of a week's income: savings = (income - expense) / income
+    // and expense = expense / income. The chart follows the date range filter
+    // but is always grouped by week (Monday to Sunday).
+    var RATE_SERIES = [
+        { key: "savings", name: "Savings rate", color: "#4c9aff" },
+        { key: "spent", name: "Expense rate", color: "#e66767" }
+    ];
+
+    var rateChart = document.getElementById("rateChart");
+    var rateTooltip = document.getElementById("rateTooltip");
+    var rateEmpty = document.getElementById("rateEmpty");
+    var rateTableBody = document.getElementById("rateTableBody");
+
+    var rateView = [];
+    var rateGeometry = null;
+    var rateCursor = null;
+
+    function percent(value) {
+        return value.toLocaleString(undefined, {
+            minimumFractionDigits: 1, maximumFractionDigits: 1
+        }) + "%";
+    }
+
+    function buildRateView() {
+        var days = Number(rangeSelect.value);
+        var cutoff = days > 0 ? Date.now() - days * 86400000 : -Infinity;
+        var weeks = {};
+        var order = [];
+        POINTS.forEach(function (row) {
+            var time = parseDay(row.date);
+            if (time < cutoff) { return; }
+            var start = time - ((new Date(time).getUTCDay() + 6) % 7) * 86400000;
+            if (!weeks[start]) {
+                weeks[start] = { time: start, income: 0, expense: 0 };
+                order.push(start);
+            }
+            weeks[start].income += row.income;
+            weeks[start].expense += row.expense;
+        });
+        order.sort(function (a, b) { return a - b; });
+
+        var rows = [];
+        order.forEach(function (start) {
+            var week = weeks[start];
+            // A rate needs income to divide by; weeks without any are skipped.
+            if (week.income <= 0) { return; }
+            rows.push({
+                time: start, grain: "day",
+                savings: ((week.income - week.expense) / week.income) * 100,
+                spent: (week.expense / week.income) * 100
+            });
+        });
+        return rows;
+    }
+
+    function renderRates() {
+        rateView = buildRateView();
+        rateChart.textContent = "";
+        hideRateTooltip();
+        renderRateTable();
+
+        if (!rateView.length) {
+            rateChart.setAttribute("hidden", "hidden");
+            rateEmpty.hidden = false;
+            rateGeometry = null;
+            return;
+        }
+        rateChart.removeAttribute("hidden");
+        rateEmpty.hidden = true;
+
+        // 0-100% is the normal picture; the axis only grows when spending
+        // outruns income (savings below 0%, expense above 100%).
+        var lo = 0, hi = 100;
+        rateView.forEach(function (row) {
+            lo = Math.min(lo, row.savings, row.spent);
+            hi = Math.max(hi, row.savings, row.spent);
+        });
+        var step = niceCeiling((hi - lo) / 4);
+        lo = Math.floor(lo / step) * step;
+        hi = Math.ceil(hi / step) * step;
+        var ticks = Math.round((hi - lo) / step);
+
+        var single = rateView.length === 1;
+        var minTime = rateView[0].time;
+        var span = rateView[rateView.length - 1].time - minTime;
+
+        var xs = rateView.map(function (row, index) {
+            if (single) { return M.left + PLOT_W / 2; }
+            if (!span) { return M.left + (PLOT_W * index) / (rateView.length - 1); }
+            return M.left + (PLOT_W * (row.time - minTime)) / span;
+        });
+        function yOf(value) {
+            return M.top + PLOT_H - (PLOT_H * (value - lo)) / (hi - lo);
+        }
+        rateGeometry = { xs: xs, yOf: yOf };
+
+        for (var t = 0; t <= ticks; t++) {
+            var value = lo + step * t;
+            var y = yOf(value);
+            rateChart.appendChild(element("line", {
+                x1: M.left, y1: y, x2: M.left + PLOT_W, y2: y,
+                stroke: Math.abs(value) < 1e-9 ? "#3d3e60" : "#2f3050", "stroke-width": 1
+            }));
+            rateChart.appendChild(textNode(M.left - 10, y + 4, Math.round(value) + "%",
+                                           "#9a9ab5", "end", 11));
+        }
+
+        var stride = Math.max(1, Math.ceil(rateView.length / 6));
+        rateView.forEach(function (row, index) {
+            if (index % stride !== 0 && index !== rateView.length - 1) { return; }
+            rateChart.appendChild(textNode(xs[index], M.top + PLOT_H + 22, labelFor(row),
+                                           "#9a9ab5", "middle", 11));
+        });
+
+        var last = rateView.length - 1;
+        RATE_SERIES.forEach(function (series) {
+            if (!single) {
+                rateChart.appendChild(element("path", {
+                    d: rateView.map(function (row, index) {
+                        return (index ? "L" : "M") + xs[index] + " " + yOf(row[series.key]);
+                    }).join(" "),
+                    fill: "none", stroke: series.color, "stroke-width": 2,
+                    "stroke-linejoin": "round", "stroke-linecap": "round"
+                }));
+            }
+            rateView.forEach(function (row, index) {
+                if (rateView.length > 30 && index !== last) { return; }
+                rateChart.appendChild(element("circle", {
+                    cx: xs[index], cy: yOf(row[series.key]), r: 4,
+                    fill: series.color, stroke: "#22223a", "stroke-width": 2
+                }));
+            });
+        });
+
+        // End labels, nudged apart with leader lines when the lines meet.
+        var placements = RATE_SERIES.map(function (series) {
+            return { y: yOf(rateView[last][series.key]), value: rateView[last][series.key] };
+        }).sort(function (a, b) { return a.y - b.y; });
+        var collided = Math.abs(placements[0].y - placements[1].y) < 15;
+        var middle = (placements[0].y + placements[1].y) / 2;
+        placements.forEach(function (placement, index) {
+            var labelY = collided ? middle + (index ? 9 : -9) : placement.y;
+            if (collided) {
+                rateChart.appendChild(element("line", {
+                    x1: xs[last] + 5, y1: placement.y, x2: xs[last] + 11, y2: labelY,
+                    stroke: "#4a4b70", "stroke-width": 1
+                }));
+            }
+            rateChart.appendChild(textNode(xs[last] + 13, labelY + 4,
+                                           percent(placement.value), "#c9c9de", "start", 12));
+        });
+
+        rateChart.appendChild(element("line", {
+            x1: 0, y1: M.top, x2: 0, y2: M.top + PLOT_H,
+            stroke: "#6f6f9c", "stroke-width": 1, opacity: 0, id: "rateCrosshair"
+        }));
+        RATE_SERIES.forEach(function (series) {
+            rateChart.appendChild(element("circle", {
+                cx: 0, cy: 0, r: 5, fill: series.color, stroke: "#22223a",
+                "stroke-width": 2, opacity: 0, id: "rateDot-" + series.key
+            }));
+        });
+        rateChart.appendChild(element("rect", {
+            x: M.left, y: M.top, width: PLOT_W, height: PLOT_H,
+            fill: "transparent", "pointer-events": "all"
+        }));
+    }
+
+    function renderRateTable() {
+        rateTableBody.textContent = "";
+        rateView.forEach(function (row) {
+            var tr = document.createElement("tr");
+            [labelFor(row, true), percent(row.savings), percent(row.spent)]
+                .forEach(function (value, index) {
+                    var td = document.createElement("td");
+                    if (index) { td.className = "num"; }
+                    td.textContent = value;
+                    tr.appendChild(td);
+                });
+            rateTableBody.appendChild(tr);
+        });
+    }
+
+    function showRateAt(index) {
+        if (!rateGeometry || !rateView.length) { return; }
+        rateCursor = index;
+        var row = rateView[index];
+        var x = rateGeometry.xs[index];
+
+        var crosshair = document.getElementById("rateCrosshair");
+        crosshair.setAttribute("x1", x);
+        crosshair.setAttribute("x2", x);
+        crosshair.setAttribute("opacity", 1);
+
+        rateTooltip.textContent = "";
+        var when = document.createElement("div");
+        when.className = "when";
+        when.textContent = "Week of " + labelFor(row, true);
+        rateTooltip.appendChild(when);
+
+        RATE_SERIES.forEach(function (series) {
+            var dot = document.getElementById("rateDot-" + series.key);
+            dot.setAttribute("cx", x);
+            dot.setAttribute("cy", rateGeometry.yOf(row[series.key]));
+            dot.setAttribute("opacity", 1);
+
+            var line = document.createElement("div");
+            line.className = "row";
+            var key = document.createElement("span");
+            key.className = "stroke";
+            key.style.background = series.color;
+            var value = document.createElement("span");
+            value.className = "value";
+            value.textContent = percent(row[series.key]);
+            var name = document.createElement("span");
+            name.className = "name";
+            name.textContent = series.name;
+            line.appendChild(key);
+            line.appendChild(value);
+            line.appendChild(name);
+            rateTooltip.appendChild(line);
+        });
+
+        rateTooltip.hidden = false;
+        position(rateTooltip, x, rateGeometry.yOf(Math.max(row.savings, row.spent)), rateChart);
+    }
+
+    function hideRateTooltip() {
+        rateTooltip.hidden = true;
+        rateCursor = null;
+        var crosshair = document.getElementById("rateCrosshair");
+        if (crosshair) { crosshair.setAttribute("opacity", 0); }
+        RATE_SERIES.forEach(function (series) {
+            var dot = document.getElementById("rateDot-" + series.key);
+            if (dot) { dot.setAttribute("opacity", 0); }
+        });
+    }
+
+    rateChart.addEventListener("pointermove", function (event) {
+        if (!rateGeometry) { return; }
+        var ctm = rateChart.getScreenCTM();
+        if (!ctm) { return; }
+        var point = rateChart.createSVGPoint();
+        point.x = event.clientX;
+        point.y = event.clientY;
+        var x = point.matrixTransform(ctm.inverse()).x;
+        var best = 0, bestGap = Infinity;
+        rateGeometry.xs.forEach(function (candidate, index) {
+            var gap = Math.abs(candidate - x);
+            if (gap < bestGap) { bestGap = gap; best = index; }
+        });
+        showRateAt(best);
+    });
+    rateChart.addEventListener("pointerleave", hideRateTooltip);
+    rateChart.addEventListener("blur", hideRateTooltip);
+    rateChart.addEventListener("keydown", function (event) {
+        if (!rateGeometry) { return; }
+        var end = rateView.length - 1;
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            var step = event.key === "ArrowRight" ? 1 : -1;
+            showRateAt(rateCursor === null
+                ? (step > 0 ? 0 : end)
+                : Math.min(end, Math.max(0, rateCursor + step)));
+            event.preventDefault();
+        } else if (event.key === "Home") {
+            showRateAt(0); event.preventDefault();
+        } else if (event.key === "End") {
+            showRateAt(end); event.preventDefault();
+        } else if (event.key === "Escape") {
+            hideRateTooltip();
+        }
+    });
+
     rangeSelect.addEventListener("change", render);
     grainSelect.addEventListener("change", render);
-    window.addEventListener("resize", function () { hideTooltip(); });
+    window.addEventListener("resize", function () { hideTooltip(); hideRateTooltip(); });
 
     render();
 })();
