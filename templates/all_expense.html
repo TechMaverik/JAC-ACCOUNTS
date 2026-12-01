@@ -2,15 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>JAC Accounts - All transactions</title>
+<title>JAC Accounts - All expenses</title>
 {% include "_styles.html" %}
 </head>
 <body>
 {% include "_sidebar.html" %}
 <div class="content">
-    <div class="header">
-        <div class="title">All Expenses</div>
+    <div class="section-head">
+        <span class="kicker">The Ledger</span>
+        <span class="rule"></span>
+        <span class="kicker">{{ expensesitems | length }} entries</span>
     </div>
+    <h1 class="title">All <em>expenses.</em></h1>
 
 <table class="trans-table">
     <thead>

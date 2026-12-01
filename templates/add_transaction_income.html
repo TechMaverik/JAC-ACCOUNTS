@@ -1,92 +1,75 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Add transaction</title>
-    <!-- Bootstrap CSS CDN -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body { background: #18181b; color: #fff; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
-        .header {
-            display: flex; justify-content: space-between; padding: 16px; align-items: center;
-            background: #232326;
-        }
-        .header button, .header span { color: #1677ff; font-size: 18px; background: none; border: none; }
-        .title { font-size: 20px; font-weight: bold; color: #fff;}
-        .tab {
-            display: flex; margin: 16px 0;
-        }
-        .tab button {
-            flex: 1; padding: 10px; background: #232326; color: #fff;
-            border: none; margin-right: 3px; font-weight: bold;
-        }
-        .tab button.active { background: #32323e; color: #fff; }
-        .section { margin: 16px; }
-        .label { color: #aecbfa; font-size: 15px; margin-bottom: 6px; display: block;}
-        .category { display: flex; align-items: center; gap: 8px; background: #287457; border-radius: 8px; padding: 12px;}
-        .category span { color: #fff; }
-        .extra { color: #c1c1c1; margin-bottom: 8px;}
-        .note-link { color: #1677ff; display: block; margin-top: 7px;}
-        .status-banner { margin: 16px; padding: 12px 14px; border-radius: 8px; background: #1f3a2b; color: #b6f0c8; font-size: 14px;}
-        .currency-hint { color: #9a9ab5; font-size: 13px; }
-    </style>
+<meta charset="UTF-8">
+<title>JAC Accounts - Add income</title>
+{% include "_styles.html" %}
 </head>
 <body>
     <form method="POST" action="/transaction/income/entry">
-    <div class="header">
-        <button type="button" class="btn btn-link p-0" onclick="window.location.href='/'">Cancel</button>
-        <span class="title">Add transaction</span>
-        <button type="submit" class="btn btn-link p-0" style="opacity: 0.4;">Submit</button>
-    </div>
-    <div class="tab section">
-        <button type="button" class="btn btn-dark flex-fill me-1" onclick="window.location.href='/transaction/expense'">Expense</button>
-        <button type="button" class="active btn btn-dark flex-fill me-1" onclick="window.location.href='/transaction/income'">Income</button>
-        <button type="button" class="btn btn-dark flex-fill" onclick="window.location.href='/transaction/transfer'">Transfer</button>
-    </div>
+    <header class="topbar">
+        <div class="bar">
+            <a href="/" class="brand">JAC Accounts <span>/ Add transaction</span></a>
+            <div class="bar-actions">
+                {% include "_theme_toggle.html" %}
+                <a href="/" class="btn ghost">Cancel</a>
+                <button type="submit" class="btn">Submit</button>
+            </div>
+        </div>
+    </header>
 
-    {% if status %}
-    <div class="status-banner">{{ status }}</div>
-    {% endif %}
+    <main class="sheet">
+        <div class="section-head">
+            <span class="kicker">Ledger</span>
+            <span class="rule"></span>
+            <span class="kicker">New entry</span>
+        </div>
+        <h1 class="title">Add <em>income.</em></h1>
 
-    <div class="section">
-        <label class="label" for="toSelect">To</label>
-        <div class="d-flex justify-content-between align-items-center mb-3" style="background:#232326; border-radius:0.5rem; padding:10px;">
-            <div class="d-flex align-items-center gap-2">
-                <span style="font-size:20px;">&#128179;</span>
-                <select id="toSelect" class="form-select bg-transparent border-0 text-black" name="to_account" required>
+        <nav class="tabs">
+            <a href="/transaction/expense">Expense</a>
+            <a href="/transaction/income" class="active" aria-current="page">Income</a>
+            <a href="/transaction/transfer">Transfer</a>
+        </nav>
+
+        {% if status %}
+        <div class="status-banner">{{ status }}</div>
+        {% endif %}
+
+        <div>
+            <div class="form-row">
+                <label class="label" for="toSelect">To</label>
+                <select id="toSelect" class="input" name="to_account" required>
                     {% for account in accounts %}
                         <option value="{{ account.name }}">{{ account.name }} ({{ account.currency }})</option>
                     {% endfor %}
                 </select>
             </div>
-            <span style="color: #ccc; font-size: 24px;">&#8250;</span>
+            <div class="form-row">
+                <label class="label" for="amountInput">Amount</label>
+                <div class="affix">
+                    <span id="currencySymbol">{{ currencies.symbol(display_currency) }}</span>
+                    <input type="text" id="amountInput" class="input" placeholder="Enter amount" name="amount" required>
+                </div>
+                <p class="currency-hint" id="currencyHint" style="margin:8px 0 0 0;">
+                    Recorded in the currency of the selected account.
+                </p>
+            </div>
+            <div class="form-row">
+                <label class="label" for="categorySelect">Category</label>
+                <select id="categorySelect" class="input" name="category" required>
+                    {% for cat in categories.income %}
+                        <option>{{cat}}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-row">
+                <label class="label" for="dateInput">Date</label>
+                <input type="date" id="dateInput" name="date" value="{{ today }}" class="input" required>
+            </div>
         </div>
-
-        <label class="label" for="amountInput">Amount</label>
-        <div class="input-group mb-1">
-            <span class="input-group-text" id="currencySymbol">{{ currencies.symbol(display_currency) }}</span>
-            <input type="text" id="amountInput" class="form-control" placeholder="Enter amount" name="amount" required>
-        </div>
-        <p class="currency-hint mb-3" id="currencyHint">
-            Recorded in the currency of the selected account.
-        </p>
-
-        <label class="label" for="categorySelect">Category</label>
-        <div class="category mb-3">
-            <select id="categorySelect" class="form-select bg-transparent border-0 text-black" name="category" required>
-                {% for cat in categories.income %}
-                    <option>{{cat}}</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <label class="extra" for="dateInput">Date</label>
-        <input type="date" id="dateInput" name="date" value="{{ today }}" class="form-control bg-dark text-white border-0" required>
-    </div>
+    </main>
     </form>
-
-    <!-- Bootstrap JS Bundle (includes Popper) -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         const ACCOUNT_CURRENCIES = {{ account_currencies | tojson }};
         const toSelect = document.getElementById("toSelect");

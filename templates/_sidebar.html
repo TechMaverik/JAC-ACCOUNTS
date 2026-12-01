@@ -1,24 +1,36 @@
+{% set nav = [
+    ('/', 'Overview'),
+    ('/account', 'New Bank Account'),
+    ('/transaction/expense', 'Add Transactions'),
+    ('/debt', 'Debts'),
+    ('/expenses', 'All Expenses History'),
+    ('/incomes', 'All Income Sources'),
+    ('/transfers', 'All Transfer History'),
+    ('/exchange', 'Exchange Rates'),
+    ('/settings', 'Settings'),
+] %}
 <div class="sidebar">
-    <a class="brand" href="/">
-        <img src="{{ url_for('static', filename='logo.png') }}" alt="">
-        <span class="brand-name">JAC Accounts</span>
-    </a>
-    <div class="menu">
-        <a href="/" style="color:#c2f262;">Balance
-            <span style="font-size:15px;">{{ total_balance | money(display_currency) }}</span>
+    <div class="sidebar-top">
+        <a class="brand" href="/">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="">
+            <span class="brand-name">JAC Accounts</span>
         </a>
-        <a href="/account">New Bank Account</a>
-        <a href="/transaction/expense">Add transactions</a>
-        <a href="/debt">Debts</a>
-        <a href="/expenses">All Expenses History</a>
-        <a href="/incomes">All Income Sources</a>
-        <a href="/transfers">All Transfer History</a>
-        <a href="/exchange">Exchange Rates</a>
-        <a href="/settings">Settings</a>
+        {% include "_theme_toggle.html" %}
     </div>
 
+    <a class="balance" href="/">
+        <span class="label">Balance &middot; {{ display_currency }}</span>
+        <span class="balance-figure">{{ total_balance | money(display_currency) }}</span>
+    </a>
+
+    <nav class="menu">
+        {% for href, text in nav %}
+        <a href="{{ href }}" {% if request.path == href %}class="active" aria-current="page"{% endif %}>{{ text }}</a>
+        {% endfor %}
+    </nav>
+
     <form class="currency-switch" method="POST" action="/settings/display-currency">
-        <label for="displayCurrency">Show totals in</label>
+        <label class="label" for="displayCurrency">Show totals in</label>
         <select id="displayCurrency" name="display_currency" onchange="this.form.submit()">
             {% for code, currency in currencies.CURRENCIES.items() %}
                 <option value="{{ code }}" {% if code == display_currency %}selected{% endif %}>
@@ -27,7 +39,7 @@
             {% endfor %}
         </select>
         <input type="hidden" name="next" value="{{ request.path }}">
-        <noscript><button type="submit">Apply</button></noscript>
+        <noscript><button class="btn small" type="submit">Apply</button></noscript>
     </form>
 
     {% if totals_by_currency %}
@@ -51,7 +63,7 @@
         {% endif %}
         {% endfor %}
         <div class="currency-total grand">
-            <span>Total in {{ display_currency }}</span>
+            <span class="code">Total in {{ display_currency }}</span>
             <span>{{ total_balance | money(display_currency) }}</span>
         </div>
     </div>
@@ -65,17 +77,19 @@
     </div>
     {% endif %}
 
+    {% if accounts %}
     <div class="accounts">
         {% for account in accounts %}
         <div class="account">
-            <span>
-                <span class="account-icon">&#128179;</span> {{ account.name }}
+            <span class="account-name">
+                {{ account.name }}
                 <span class="account-currency">{{ account.currency }}</span>
             </span>
             <span class="account-balance">{{ account.balance | money(account.currency) }}</span>
         </div>
         {% endfor %}
     </div>
+    {% endif %}
 
-    <div class="credit">Developed by TechMaverik</div>
+    <div class="credit kicker">Developed by TechMaverik</div>
 </div>

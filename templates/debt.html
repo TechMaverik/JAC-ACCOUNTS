@@ -3,73 +3,34 @@
 <head>
 <meta charset="UTF-8">
 <title>JAC Accounts - Debts</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 {% include "_styles.html" %}
-<style>
-    .debt-card { background: #22223a; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
-    .debt-card.closed { opacity: 0.72; }
-    .debt-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px; }
-    .debt-name { font-size: 17px; font-weight: 600; color: #fff; margin: 0; }
-    .debt-desc { color: #9a9ab5; font-size: 13px; margin: 3px 0 0 0; }
-    .badge-open { background: #40331f; color: #ffc978; border-radius: 999px; padding: 3px 12px; font-size: 12px; letter-spacing: 0.4px; }
-    .badge-closed { background: #1f3a2b; color: #b6f0c8; border-radius: 999px; padding: 3px 12px; font-size: 12px; letter-spacing: 0.4px; }
-    .debt-figures { display: flex; flex-wrap: wrap; gap: 26px; margin: 14px 0 4px 0; }
-    .debt-figure .label { display: block; font-size: 12px; color: #9a9ab5; letter-spacing: 0.4px; }
-    .debt-figure .value { font-size: 16px; color: #d7d7ea; font-variant-numeric: tabular-nums; }
-    .debt-figure .value.left { color: #ffc978; font-weight: 600; }
-    .debt-figure .value.settled { color: #b6f0c8; font-weight: 600; }
-    .debt-meter { height: 6px; border-radius: 3px; background: #2f3050; overflow: hidden; margin: 12px 0 4px 0; }
-    .debt-meter span { display: block; height: 100%; background: #4a90e2; border-radius: 3px; }
-    .debt-meter span.done { background: #0ca30c; }
-    .pay-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 14px;
-                padding-top: 14px; border-top: 1px solid #2f3050; }
-    .pay-form .field { display: flex; flex-direction: column; gap: 4px; }
-    .pay-form label { font-size: 12px; color: #9a9ab5; letter-spacing: 0.4px; }
-    .pay-form input, .pay-form select {
-        background: #2f304a; color: #fff; border: 1px solid #3d3e60;
-        border-radius: 8px; padding: 7px 10px; font-size: 14px;
-    }
-    .pay-form .hint { flex-basis: 100%; color: #9a9ab5; font-size: 12px; margin: 0; }
-    .pay-history { margin-top: 12px; }
-    .pay-history summary { color: #7fb8ff; font-size: 13px; cursor: pointer; }
-    .pay-history table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
-    .pay-history th, .pay-history td { text-align: left; padding: 5px 9px; border-bottom: 1px solid #2f3050; color: #c9c9de; }
-    .pay-history th { color: #9a9ab5; font-weight: 600; }
-    .debt-form { background: #22223a; border-radius: 12px; padding: 18px 20px; }
-    .debt-form .input, .debt-form select {
-        background: #2f304a; border-radius: 8px; padding: 11px; border: 1px solid #3d3e60;
-        color: #fff; margin-bottom: 10px; width: 100%;
-    }
-    .debt-form .label { color: #aecbfa; font-size: 14px; margin-bottom: 5px; display: block; }
-    .debt-summary { display: flex; flex-wrap: wrap; gap: 22px; margin-bottom: 18px; color: #d7d7ea; }
-    .debt-summary .box { background: #22223a; border-radius: 10px; padding: 12px 16px; }
-    .debt-summary .label { display: block; font-size: 12px; color: #9a9ab5; letter-spacing: 0.4px; }
-    .debt-summary .value { font-size: 18px; font-variant-numeric: tabular-nums; }
-</style>
 </head>
 <body>
 {% include "_sidebar.html" %}
 <div class="content">
-    <div class="header">
-        <div class="title">Debts</div>
+    <div class="section-head">
+        <span class="kicker">Liabilities</span>
+        <span class="rule"></span>
+        <span class="kicker">{{ open_count }} open / {{ closed_count }} closed</span>
     </div>
+    <h1 class="title">The <em>debts.</em></h1>
 
     {% if status %}
     <div class="status-banner">{{ status }}</div>
     {% endif %}
 
-    <div class="container py-4">
-        <div class="debt-summary">
-            <div class="box">
+    <div class="container">
+        <div class="tiles stats">
+            <div class="tile">
                 <span class="label">Open</span>
                 <span class="value">{{ open_count }}</span>
             </div>
-            <div class="box">
+            <div class="tile">
                 <span class="label">Closed</span>
                 <span class="value">{{ closed_count }}</span>
             </div>
             {% for code, amount in outstanding_by_currency.items() %}
-            <div class="box">
+            <div class="tile">
                 <span class="label">Still owed in {{ code }}</span>
                 <span class="value">{{ amount | money(code) }}</span>
             </div>
@@ -78,6 +39,7 @@
 
         <div class="row g-4">
             <div class="col-lg-7">
+                <div class="debt-list">
                 {% for debt in debts %}
                 <div class="debt-card {{ debt.status }}">
                     <div class="debt-top">
@@ -137,7 +99,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <button class="btn btn-primary" type="submit">Record payment</button>
+                        <button class="btn" type="submit">Record payment</button>
                         <p class="hint">
                             Picking an account also records the payment as an expense from it,
                             converted if its currency differs.
@@ -170,17 +132,19 @@
                     <p class="debt-desc" style="margin:0;">No debts recorded yet.</p>
                 </div>
                 {% endfor %}
+                </div>
             </div>
 
             <div class="col-lg-5">
                 <div class="debt-form">
-                    <h3 class="debt-name" style="margin-bottom:12px;">Add a debt</h3>
+                    <span class="label">New entry</span>
+                    <h3 class="debt-name">Add a <em>debt.</em></h3>
                     <form method="POST" action="/debt/entry">
                         <span class="label">Name</span>
                         <input class="input" placeholder="Who or what you owe" name="name" required>
 
                         <span class="label">Currency</span>
-                        <select name="currency" required>
+                        <select class="input" name="currency" required>
                             {% for code, currency in currencies.CURRENCIES.items() %}
                                 <option value="{{ code }}" {% if code == display_currency %}selected{% endif %}>
                                     {{ currency.symbol }} {{ code }} — {{ currency.name }}
@@ -195,7 +159,7 @@
                         <span class="label">Description</span>
                         <input class="input" placeholder="What it is for" name="description" required>
 
-                        <button class="btn btn-primary" type="submit">Add debt</button>
+                        <button class="btn" type="submit">Add debt</button>
                     </form>
                 </div>
             </div>

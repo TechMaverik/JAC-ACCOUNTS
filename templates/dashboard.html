@@ -2,201 +2,60 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>JAC Accounts - All transactions</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<title>JAC Accounts - Overview</title>
 {% include "_styles.html" %}
-<style>
-    /* Chart roles. The app is dark only, so these are the dark steps of the
-       validated palette, checked against this card surface. */
-    .viz-root {
-        --viz-surface: #22223a;
-        --viz-grid: #2f3050;
-        --viz-axis: #3d3e60;
-        --viz-ink: #ffffff;
-        --viz-ink-secondary: #c9c9de;
-        --viz-ink-muted: #9a9ab5;
-        --series-income: #008300;
-        --series-expense: #e66767;
-        --series-savings: #4c9aff;
-        margin-top: 42px;
-    }
-    .viz-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 14px; }
-    .viz-filters .field { display: flex; flex-direction: column; gap: 4px; }
-    .viz-filters label { font-size: 12px; color: var(--viz-ink-muted); letter-spacing: 0.4px; }
-    .viz-filters select {
-        background: #2f304a; color: var(--viz-ink); border: 1px solid var(--viz-axis);
-        border-radius: 8px; padding: 7px 10px; font-size: 14px; min-width: 150px;
-    }
-    .viz-card { background: var(--viz-surface); border-radius: 12px; padding: 20px 22px 16px 22px; }
-    .viz-card + .viz-card { margin-top: 18px; }
-    .viz-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
-    .viz-title { font-size: 17px; font-weight: 600; color: var(--viz-ink); margin: 0; }
-    .viz-sub { font-size: 13px; color: var(--viz-ink-muted); margin: 4px 0 0 0; }
-    .viz-legend { display: flex; gap: 16px; align-items: center; }
-    .viz-legend .key { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--viz-ink-secondary); }
-    .viz-legend .stroke { width: 18px; height: 2px; border-radius: 1px; }
-    .viz-plot { position: relative; margin-top: 10px; }
-    .viz-plot svg { width: 100%; height: auto; display: block; overflow: visible; }
-    .viz-plot svg:focus-visible { outline: 2px solid #7fb8ff; outline-offset: 4px; border-radius: 6px; }
-    .viz-tooltip {
-        position: absolute; pointer-events: none; z-index: 5; min-width: 148px;
-        background: #12121f; border: 1px solid var(--viz-axis); border-radius: 9px;
-        padding: 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);
-    }
-    .viz-tooltip .when { font-size: 12px; color: var(--viz-ink-muted); margin-bottom: 6px; }
-    .viz-tooltip .row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-    .viz-tooltip .stroke { width: 14px; height: 2px; border-radius: 1px; flex: none; }
-    .viz-tooltip .value { font-size: 14px; font-weight: 600; color: var(--viz-ink); font-variant-numeric: tabular-nums; }
-    .viz-tooltip .name { font-size: 12px; color: var(--viz-ink-muted); }
-    .viz-empty { color: var(--viz-ink-muted); font-size: 14px; padding: 34px 0; text-align: center; }
-    .viz-note { color: #ffc978; font-size: 12px; margin-top: 10px; }
-    .viz-table { margin-top: 14px; }
-    .viz-table summary { color: #7fb8ff; font-size: 13px; cursor: pointer; }
-    .viz-table table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-    .viz-table th, .viz-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--viz-grid); color: var(--viz-ink-secondary); }
-    .viz-table th { color: var(--viz-ink-muted); font-weight: 600; }
-    .viz-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
-
-    /* Babayo chat window */
-    .babayo-launcher {
-        position: fixed; right: 24px; bottom: 24px; z-index: 50;
-        display: flex; align-items: center; gap: 10px;
-        background: #1781ff; color: #fff; border: none; border-radius: 28px;
-        padding: 12px 20px 12px 14px; font-size: 15px; font-weight: 600;
-        box-shadow: 0 8px 24px rgba(0,0,0,0.45); cursor: pointer;
-    }
-    .babayo-launcher:hover { background: #2b8dff; }
-    .babayo-launcher .avatar { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #1781ff;
-        display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
-    .babayo-panel {
-        position: fixed; right: 24px; bottom: 24px; z-index: 60;
-        width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100vh - 48px));
-        display: flex; flex-direction: column; background: #22223a; color: #fff;
-        border: 1px solid #3d3e60; border-radius: 16px; overflow: hidden;
-        box-shadow: 0 16px 40px rgba(0,0,0,0.55);
-    }
-    .babayo-panel[hidden] { display: none; }
-    .babayo-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #2f304a; border-bottom: 1px solid #3d3e60; }
-    .babayo-head .avatar { width: 34px; height: 34px; border-radius: 50%; background: #1781ff; color: #fff;
-        display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex: none; }
-    .babayo-head .who { flex: 1; min-width: 0; }
-    .babayo-head .name { font-size: 16px; font-weight: 600; line-height: 1.2; }
-    .babayo-head .status { font-size: 12px; color: #9c9cc4; display: flex; align-items: center; gap: 6px; }
-    .babayo-head .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #0bdd3c; }
-    .babayo-head button { background: transparent; border: none; color: #c9c9de; font-size: 13px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
-    .babayo-head button:hover { background: #3d3e60; color: #fff; }
-    .babayo-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .babayo-msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
-    .babayo-msg.bot { align-self: flex-start; background: #2f304a; border-bottom-left-radius: 4px; }
-    .babayo-msg.user { align-self: flex-end; background: #1781ff; color: #fff; border-bottom-right-radius: 4px; }
-    .babayo-msg.error { background: #40331f; color: #ffc978; }
-    .babayo-msg ul { margin: 4px 0 4px 18px; padding: 0; }
-    .babayo-msg li { margin: 2px 0; }
-    .babayo-msg strong { color: #c2f262; font-weight: 600; }
-    .babayo-msg.user strong { color: #fff; }
-    .babayo-msg code { background: #12121f; padding: 1px 5px; border-radius: 5px; font-size: 13px; }
-    .babayo-typing { align-self: flex-start; display: flex; gap: 5px; padding: 12px 14px; background: #2f304a; border-radius: 14px; border-bottom-left-radius: 4px; }
-    .babayo-typing span { width: 7px; height: 7px; border-radius: 50%; background: #9c9cc4; animation: babayo-bounce 1.2s infinite ease-in-out; }
-    .babayo-typing span:nth-child(2) { animation-delay: 0.15s; }
-    .babayo-typing span:nth-child(3) { animation-delay: 0.3s; }
-    @keyframes babayo-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.5; } 40% { transform: translateY(-5px); opacity: 1; } }
-    .babayo-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px 14px; }
-    .babayo-chips button { background: transparent; border: 1px solid #3d3e60; color: #c9c9de; border-radius: 14px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
-    .babayo-chips button:hover { border-color: #1781ff; color: #fff; }
-    .babayo-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #3d3e60; background: #1c1c30; }
-    .babayo-form textarea {
-        flex: 1; resize: none; min-height: 40px; max-height: 120px; background: #2f304a; color: #fff;
-        border: 1px solid #3d3e60; border-radius: 10px; padding: 9px 11px; font-size: 14px; font-family: inherit;
-    }
-    .babayo-form textarea:focus { outline: none; border-color: #1781ff; }
-    .babayo-form button { background: #1781ff; color: #fff; border: none; border-radius: 10px; padding: 0 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
-    .babayo-form button:disabled { background: #3d3e60; color: #9c9cc4; cursor: default; }
-    @media (max-width: 600px) {
-        .babayo-panel { right: 8px; bottom: 8px; width: calc(100vw - 16px); height: calc(100vh - 16px); border-radius: 12px; }
-        .babayo-launcher { right: 16px; bottom: 16px; }
-    }
-</style>
 </head>
 <body>
 {% include "_sidebar.html" %}
 <div class="content">
-    <div class="header">
-        <div class="title">Recommendations</div>
+    <div class="section-head">
+        <span class="kicker">The Overview</span>
+        <span class="rule"></span>
+        <span class="kicker">{{ display_currency }}</span>
     </div>
+    <h1 class="title">Where it <em>goes.</em></h1>
 
-<div class="container py-5">
+<div class="container">
 
-  <p class="text-secondary">
-    Split of your total balance, converted into
+  <p class="lede">
+    Recommended split of your total balance, converted into
     <strong>{{ currencies.label(display_currency) }}</strong>.
   </p>
 
-  <div class="row g-4">
-    <!-- Emergency Fund -->
-    <div class="col-md-4">
-      <div class="card h-100 shadow-sm border-danger">
-        <div class="card-body">
-          <h5 class="card-title text-danger">Emergency Fund (30%)</h5>
-          <p class="card-text">
-            Savings set aside for unexpected expenses like medical bills or job loss.
-          </p>
-        </div>
-        <div class="card-footer bg-transparent">
-          <strong>Amount:</strong> {{ (total_balance * 30 / 100) | money(display_currency) }}
-        </div>
-      </div>
+  <div class="tiles">
+    <div class="tile">
+      <span class="label">01 / 04 &middot; 30%</span>
+      <h3>Emergency Fund</h3>
+      <p>Savings set aside for unexpected expenses like medical bills or job loss.</p>
+      <div class="figure">{{ (total_balance * 30 / 100) | money(display_currency) }}</div>
     </div>
-
-    <!-- Short Term Goals -->
-    <div class="col-md-4">
-      <div class="card h-100 shadow-sm border-warning">
-        <div class="card-body">
-          <h5 class="card-title text-warning">Short-Term Goals (20%)</h5>
-          <p class="card-text">
-            Goals to achieve within 1–3 years (travel, gadgets, small investments).
-          </p>
-        </div>
-        <div class="card-footer bg-transparent">
-          <strong>Amount:</strong> {{ (total_balance * 20 / 100) | money(display_currency) }}
-        </div>
-      </div>
+    <div class="tile">
+      <span class="label">02 / 04 &middot; 20%</span>
+      <h3>Short-Term Goals</h3>
+      <p>Goals to achieve within 1–3 years (travel, gadgets, small investments).</p>
+      <div class="figure">{{ (total_balance * 20 / 100) | money(display_currency) }}</div>
     </div>
-
-    <!-- Long Term Goals -->
-    <div class="col-md-4">
-      <div class="card h-100 shadow-sm border-success">
-        <div class="card-body">
-          <h5 class="card-title text-success">Long-Term Goals (30%)</h5>
-          <p class="card-text">
-            Big-picture plans like retirement, home ownership, or education funds.
-          </p>
-        </div>
-        <div class="card-footer bg-transparent">
-          <strong>Amount:</strong> {{ (total_balance * 30 / 100) | money(display_currency) }}
-        </div>
-      </div>
+    <div class="tile">
+      <span class="label">03 / 04 &middot; 30%</span>
+      <h3>Long-Term Goals</h3>
+      <p>Big-picture plans like retirement, home ownership, or education funds.</p>
+      <div class="figure">{{ (total_balance * 30 / 100) | money(display_currency) }}</div>
     </div>
-
-
-     <div class="col-md-4">
-      <div class="card h-100 shadow-sm border-success">
-        <div class="card-body">
-          <h5 class="card-title text-success">Insurance Fund (20%)</h5>
-          <p class="card-text">
-            For Insurance and all types of non refundable money.
-          </p>
-        </div>
-        <div class="card-footer bg-transparent">
-          <strong>Amount:</strong> {{ (total_balance * 20 / 100) | money(display_currency) }}
-        </div>
-      </div>
+    <div class="tile">
+      <span class="label">04 / 04 &middot; 20%</span>
+      <h3>Insurance Fund</h3>
+      <p>For Insurance and all types of non refundable money.</p>
+      <div class="figure">{{ (total_balance * 20 / 100) | money(display_currency) }}</div>
     </div>
   </div>
 
   {% if totals_by_currency | length > 1 %}
-  <div class="row mt-5">
+  <div class="row block">
     <div class="col-12">
-      <h5 class="text-white">Holdings by currency</h5>
+      <div class="section-head">
+        <span class="kicker">Holdings by currency</span>
+        <span class="rule"></span>
+      </div>
       <table class="trans-table">
         <thead>
           <tr>
@@ -228,7 +87,12 @@
   {% endif %}
 
   <!-- Income and expense trend -->
-  <div class="viz-root">
+  <div class="viz-root block">
+    <div class="section-head">
+      <span class="kicker">Trends</span>
+      <span class="rule"></span>
+      <span class="kicker">{{ trend.currency }}</span>
+    </div>
     <div class="viz-filters">
       <div class="field">
         <label for="vizRange">Date range</label>
@@ -275,7 +139,7 @@
       <p class="viz-note">
         {{ trend.unconverted | join(', ') }} amounts are missing a rate to
         {{ trend.currency }} and are not plotted.
-        <a href="/exchange" style="color:#ffd79a;">Add an exchange rate</a>.
+        <a href="/exchange"><em>Add an exchange rate</em></a>.
       </p>
       {% endif %}
 
@@ -285,8 +149,8 @@
           <thead>
             <tr>
               <th>Date</th>
-              <th style="text-align:right;">Income</th>
-              <th style="text-align:right;">Expense</th>
+              <th class="num">Income</th>
+              <th class="num">Expense</th>
             </tr>
           </thead>
           <tbody id="vizTableBody"></tbody>
@@ -324,8 +188,8 @@
           <thead>
             <tr>
               <th>Week of</th>
-              <th style="text-align:right;">Savings rate</th>
-              <th style="text-align:right;">Expense rate</th>
+              <th class="num">Savings rate</th>
+              <th class="num">Expense rate</th>
             </tr>
           </thead>
           <tbody id="rateTableBody"></tbody>
@@ -343,8 +207,8 @@
     var SYMBOL = {{ trend.symbol | tojson }};
 
     var SERIES = [
-        { key: "income", name: "Income", color: "#008300" },
-        { key: "expense", name: "Expense", color: "#e66767" }
+        { key: "income", name: "Income", color: "var(--series-income)" },
+        { key: "expense", name: "Expense", color: "var(--series-expense)" }
     ];
 
     var SVG_NS = "http://www.w3.org/2000/svg";
@@ -451,7 +315,13 @@
     function element(name, attrs) {
         var node = document.createElementNS(SVG_NS, name);
         Object.keys(attrs).forEach(function (key) {
-            node.setAttribute(key, attrs[key]);
+            // Colours are theme tokens (var(--x)), which only resolve in
+            // style properties, not in SVG presentation attributes.
+            if (key === "fill" || key === "stroke") {
+                node.style.setProperty(key, attrs[key]);
+            } else {
+                node.setAttribute(key, attrs[key]);
+            }
         });
         return node;
     }
@@ -459,7 +329,7 @@
     function textNode(x, y, value, fill, anchor, size) {
         var node = element("text", {
             x: x, y: y, fill: fill, "text-anchor": anchor || "start",
-            "font-size": size || 12, "font-family": "system-ui, -apple-system, 'Segoe UI', sans-serif"
+            "font-size": size || 12
         });
         node.textContent = value;
         return node;
@@ -510,9 +380,9 @@
             var y = yOf(value);
             chart.appendChild(element("line", {
                 x1: M.left, y1: y, x2: M.left + PLOT_W, y2: y,
-                stroke: t === 0 ? "#3d3e60" : "#2f3050", "stroke-width": 1
+                stroke: t === 0 ? "var(--viz-axis)" : "var(--viz-grid)", "stroke-width": 1
             }));
-            chart.appendChild(textNode(M.left - 10, y + 4, compact(value), "#9a9ab5", "end", 11));
+            chart.appendChild(textNode(M.left - 10, y + 4, compact(value), "var(--viz-ink-muted)", "end", 11));
         }
 
         // X ticks - at most six, always including the last point.
@@ -520,7 +390,7 @@
         view.forEach(function (row, index) {
             if (index % stride !== 0 && index !== view.length - 1) { return; }
             chart.appendChild(textNode(xs[index], M.top + PLOT_H + 22, labelFor(row),
-                                       "#9a9ab5", "middle", 11));
+                                       "var(--viz-ink-muted)", "middle", 11));
         });
 
         // Series lines.
@@ -540,14 +410,14 @@
                 view.forEach(function (row, index) {
                     chart.appendChild(element("circle", {
                         cx: xs[index], cy: yOf(row[series.key]), r: 4,
-                        fill: series.color, stroke: "#22223a", "stroke-width": 2
+                        fill: series.color, stroke: "var(--viz-surface)", "stroke-width": 2
                     }));
                 });
             } else {
                 var last = view.length - 1;
                 chart.appendChild(element("circle", {
                     cx: xs[last], cy: yOf(view[last][series.key]), r: 4,
-                    fill: series.color, stroke: "#22223a", "stroke-width": 2
+                    fill: series.color, stroke: "var(--viz-surface)", "stroke-width": 2
                 }));
             }
         });
@@ -557,7 +427,7 @@
         // Crosshair, drawn above the marks and moved on hover.
         var crosshair = element("line", {
             x1: 0, y1: M.top, x2: 0, y2: M.top + PLOT_H,
-            stroke: "#6f6f9c", "stroke-width": 1, opacity: 0
+            stroke: "var(--viz-guide)", "stroke-width": 1, opacity: 0
         });
         crosshair.setAttribute("id", "vizCrosshair");
         chart.appendChild(crosshair);
@@ -565,7 +435,7 @@
         SERIES.forEach(function (series) {
             var dot = element("circle", {
                 cx: 0, cy: 0, r: 5, fill: series.color,
-                stroke: "#22223a", "stroke-width": 2, opacity: 0
+                stroke: "var(--viz-surface)", "stroke-width": 2, opacity: 0
             });
             dot.setAttribute("id", "vizDot-" + series.key);
             chart.appendChild(dot);
@@ -601,11 +471,11 @@
                 chart.appendChild(element("line", {
                     x1: xs[last] + 5, y1: placement.y,
                     x2: xs[last] + 11, y2: placement.labelY,
-                    stroke: "#4a4b70", "stroke-width": 1
+                    stroke: "var(--viz-guide)", "stroke-width": 1
                 }));
             }
             chart.appendChild(textNode(xs[last] + 13, placement.labelY + 4,
-                                       money(placement.value), "#c9c9de", "start", 12));
+                                       money(placement.value), "var(--viz-ink-secondary)", "start", 12));
         });
     }
 
@@ -755,8 +625,8 @@
     // and expense = expense / income. The chart follows the date range filter
     // but is always grouped by week (Monday to Sunday).
     var RATE_SERIES = [
-        { key: "savings", name: "Savings rate", color: "#4c9aff" },
-        { key: "spent", name: "Expense rate", color: "#e66767" }
+        { key: "savings", name: "Savings rate", color: "var(--series-savings)" },
+        { key: "spent", name: "Expense rate", color: "var(--series-expense)" }
     ];
 
     var rateChart = document.getElementById("rateChart");
@@ -852,17 +722,17 @@
             var y = yOf(value);
             rateChart.appendChild(element("line", {
                 x1: M.left, y1: y, x2: M.left + PLOT_W, y2: y,
-                stroke: Math.abs(value) < 1e-9 ? "#3d3e60" : "#2f3050", "stroke-width": 1
+                stroke: Math.abs(value) < 1e-9 ? "var(--viz-axis)" : "var(--viz-grid)", "stroke-width": 1
             }));
             rateChart.appendChild(textNode(M.left - 10, y + 4, Math.round(value) + "%",
-                                           "#9a9ab5", "end", 11));
+                                           "var(--viz-ink-muted)", "end", 11));
         }
 
         var stride = Math.max(1, Math.ceil(rateView.length / 6));
         rateView.forEach(function (row, index) {
             if (index % stride !== 0 && index !== rateView.length - 1) { return; }
             rateChart.appendChild(textNode(xs[index], M.top + PLOT_H + 22, labelFor(row),
-                                           "#9a9ab5", "middle", 11));
+                                           "var(--viz-ink-muted)", "middle", 11));
         });
 
         var last = rateView.length - 1;
@@ -880,7 +750,7 @@
                 if (rateView.length > 30 && index !== last) { return; }
                 rateChart.appendChild(element("circle", {
                     cx: xs[index], cy: yOf(row[series.key]), r: 4,
-                    fill: series.color, stroke: "#22223a", "stroke-width": 2
+                    fill: series.color, stroke: "var(--viz-surface)", "stroke-width": 2
                 }));
             });
         });
@@ -896,20 +766,20 @@
             if (collided) {
                 rateChart.appendChild(element("line", {
                     x1: xs[last] + 5, y1: placement.y, x2: xs[last] + 11, y2: labelY,
-                    stroke: "#4a4b70", "stroke-width": 1
+                    stroke: "var(--viz-guide)", "stroke-width": 1
                 }));
             }
             rateChart.appendChild(textNode(xs[last] + 13, labelY + 4,
-                                           percent(placement.value), "#c9c9de", "start", 12));
+                                           percent(placement.value), "var(--viz-ink-secondary)", "start", 12));
         });
 
         rateChart.appendChild(element("line", {
             x1: 0, y1: M.top, x2: 0, y2: M.top + PLOT_H,
-            stroke: "#6f6f9c", "stroke-width": 1, opacity: 0, id: "rateCrosshair"
+            stroke: "var(--viz-guide)", "stroke-width": 1, opacity: 0, id: "rateCrosshair"
         }));
         RATE_SERIES.forEach(function (series) {
             rateChart.appendChild(element("circle", {
-                cx: 0, cy: 0, r: 5, fill: series.color, stroke: "#22223a",
+                cx: 0, cy: 0, r: 5, fill: series.color, stroke: "var(--viz-surface)",
                 "stroke-width": 2, opacity: 0, id: "rateDot-" + series.key
             }));
         });
