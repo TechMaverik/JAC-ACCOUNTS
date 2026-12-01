@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Babayo — the JAC Accounts chatbot (Hermes 3 via Ollama + MongoDB)
+Babayo — the JAC Accounts chatbot (Claude or a local Ollama model + MongoDB)
 
 Adapted from agent.py for the dashboard chat window. Babayo explores the
 database itself (schema discovery -> read-only aggregation pipelines) and
@@ -15,7 +15,11 @@ The dashboard talks to Babayo through Service.process_babayo_question(); the
 module also runs on its own for a quick terminal chat:
 
     python babayo.py
-    python babayo.py --model hermes3:8b
+    python babayo.py --provider ollama --model hermes3:8b
+
+Babayo answers with Claude when ANTHROPIC_API_KEY is set in .env (model from
+CLAUDE_MODEL), and with a local Ollama model otherwise. BABAYO_PROVIDER=claude
+or =ollama forces one or the other.
 """
 
 import argparse
@@ -27,6 +31,7 @@ import statistics
 import threading
 from datetime import date, timedelta
 
+import anthropic
 import ollama
 from pymongo.errors import PyMongoError
 
@@ -34,7 +39,30 @@ from database import mongo
 from mappers import AMOUNT, Mapper
 
 BOT_NAME = "Babayo"
-DEFAULT_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+# Read after `database.mongo` is imported: that import loads .env.
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-opus-5-5")
+CLAUDE_EFFORT = os.getenv("CLAUDE_EFFORT", "medium")  # low | medium | high | xhigh | max
+CLAUDE_MAX_TOKENS = 16000  # thinking + answer for one model turn
+# If Claude's safety classifiers decline a request, the API reruns it on a fallback model.
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+PROVIDERS = ("claude", "ollama")
+
+
+def default_provider() -> str:
+    """Claude when an Anthropic credential is configured, otherwise local Ollama."""
+    chosen = os.getenv("BABAYO_PROVIDER", "").strip().lower()
+    if chosen in PROVIDERS:
+        return chosen
+    if os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"):
+        return "claude"
+    return "ollama"
+
+
+def default_model(provider: str) -> str:
+    return CLAUDE_MODEL if provider == "claude" else OLLAMA_MODEL
+
+
 MAX_ROWS = 200  # cap rows returned to the model
 MAX_TOOL_ROUNDS = 12  # safety limit on agent loop
 NUM_CTX = 8192  # Ollama defaults to a small context; tool results need room
@@ -422,7 +450,7 @@ class BabayoDB:
 
 
 # ---------------------------------------------------------------------------
-# Tool schemas for Ollama
+# Tool schemas (Ollama format; claude_tools() converts them for Claude)
 # ---------------------------------------------------------------------------
 
 
@@ -542,6 +570,18 @@ def build_tools(schema_line: str) -> list:
     ]
 
 
+def claude_tools(tools: list) -> list:
+    """The same tools in the shape the Claude Messages API expects."""
+    return [
+        {
+            "name": t["function"]["name"],
+            "description": t["function"]["description"],
+            "input_schema": t["function"]["parameters"],
+        }
+        for t in tools
+    ]
+
+
 # Plain string, not an f-string: the example pipelines are full of braces.
 SYSTEM_PROMPT = """You are {bot}. Always introduce yourself as {bot}, the friendly \
 personal finance assistant built into the JAC Accounts app. You chat with the user inside a small \
@@ -608,11 +648,20 @@ class Babayo:
     name = BOT_NAME
 
     def __init__(
-        self, db: BabayoDB = None, model: str = DEFAULT_MODEL, verbose: bool = False
+        self,
+        db: BabayoDB = None,
+        model: str = None,
+        verbose: bool = False,
+        provider: str = None,
     ):
         self.db = db or BabayoDB()
-        self.model, self.verbose = model, verbose
-        self.history = []  # user / assistant / tool messages, without the system prompt
+        self.provider = provider or default_provider()
+        self.model = model or default_model(self.provider)
+        self.verbose = verbose
+        # Ollama: user / assistant / tool messages. Claude: user questions and final
+        # answers only. Neither holds the system prompt.
+        self.history = []
+        self._client = None  # Anthropic client, created on first use
         self._lock = threading.Lock()
         self.dispatch = {
             "account_balances": lambda a: self.db.account_balances(),
@@ -675,7 +724,35 @@ class Babayo:
         # One question at a time; the conversation history is shared state.
         with self._lock:
             try:
+                if self.provider == "claude":
+                    return self._ask_claude(question)
                 return self._ask(question)
+            except anthropic.AuthenticationError:
+                return (
+                    f"{BOT_NAME} could not sign in to Claude: the API key was rejected. "
+                    "Check ANTHROPIC_API_KEY in .env."
+                )
+            except anthropic.PermissionDeniedError as e:
+                return (
+                    f"{BOT_NAME}'s API key is not allowed to use '{self.model}' "
+                    f"({e.message})."
+                )
+            except anthropic.NotFoundError:
+                return (
+                    f"{BOT_NAME} does not know the Claude model '{self.model}'. "
+                    "Check CLAUDE_MODEL in .env."
+                )
+            except anthropic.RateLimitError:
+                return f"{BOT_NAME} is being rate limited by Claude. Try again in a minute."
+            except anthropic.APIStatusError as e:
+                return f"{BOT_NAME} got an error from Claude ({e.status_code}): {e.message}"
+            except anthropic.APIConnectionError:
+                return f"{BOT_NAME} cannot reach Claude right now. Check the internet connection."
+            except anthropic.AnthropicError as e:  # e.g. no credential configured
+                return (
+                    f"{BOT_NAME} cannot use Claude yet ({e}). "
+                    "Put ANTHROPIC_API_KEY in .env and restart the app."
+                )
             except ollama.ResponseError as e:
                 return (
                     f"{BOT_NAME} could not get an answer from the model '{self.model}': "
@@ -687,10 +764,91 @@ class Babayo:
                     f"({e.__class__.__name__}: {e}). Check the MongoDB settings in .env."
                 )
             except Exception as e:  # noqa: BLE001 - connection refused, timeouts, ...
+                if self.provider == "claude":
+                    return (
+                        f"{BOT_NAME} cannot use Claude right now ({e.__class__.__name__}: {e}). "
+                        "Put ANTHROPIC_API_KEY in .env and restart the app."
+                    )
                 return (
                     f"{BOT_NAME} cannot reach Ollama right now ({e.__class__.__name__}: {e}). "
                     "Start it with `ollama serve` and try again."
                 )
+
+    def _run_tool(self, name: str, args) -> dict:
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except json.JSONDecodeError:
+                args = {}
+        args = args or {}
+        if self.verbose:
+            print(f"  🔧 {name}({json.dumps(args)[:200]})")
+        fn = self.dispatch.get(name)
+        try:
+            result = fn(args) if fn else {"error": f"Unknown tool {name}"}
+        except (TypeError, ValueError) as e:
+            result = {"error": f"Bad arguments for {name}: {e}"}
+        if self.verbose:
+            print(f"     -> {json.dumps(result, default=str)[:200]}")
+        return result
+
+    def _ask_claude(self, question: str) -> str:
+        if self._client is None:
+            self._client = anthropic.Anthropic()
+        # System prompt and tools stay fixed for the whole question, and each turn's
+        # content goes back unchanged: Claude's thinking blocks are only valid that way.
+        system = self.system_message()["content"]
+        tools = claude_tools(build_tools(self.db.schema_line()))
+        messages = self.history + [{"role": "user", "content": question}]
+
+        answer = (
+            "I ran too many queries without reaching an answer. Try a more specific question."
+        )
+        for _ in range(MAX_TOOL_ROUNDS):
+            resp = self._client.beta.messages.create(
+                model=self.model,
+                max_tokens=CLAUDE_MAX_TOKENS,
+                system=system,
+                tools=tools,
+                messages=messages,
+                output_config={"effort": CLAUDE_EFFORT},
+                cache_control={"type": "ephemeral"},
+                betas=[FALLBACK_BETA],
+                fallbacks="default",
+            )
+            if resp.stop_reason == "refusal":
+                # Not remembered, so one declined question does not colour the chat.
+                return f"{BOT_NAME} cannot help with that one. Try asking it another way."
+
+            calls = [b for b in resp.content if b.type == "tool_use"]
+            if resp.stop_reason != "tool_use" or not calls:
+                text = "\n".join(b.text for b in resp.content if b.type == "text").strip()
+                answer = (
+                    text or f"{BOT_NAME} had nothing to say. Try rephrasing the question."
+                )
+                break
+
+            messages.append({"role": "assistant", "content": resp.content})
+            results = []
+            for call in calls:
+                result = self._run_tool(call.name, call.input)
+                block = {
+                    "type": "tool_result",
+                    "tool_use_id": call.id,
+                    "content": json.dumps(result, default=str),
+                }
+                if isinstance(result, dict) and result.get("error"):
+                    block["is_error"] = True
+                results.append(block)
+            messages.append({"role": "user", "content": results})
+
+        # Remember the exchange, not the tool traffic: every question queries fresh data.
+        self.history += [
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": answer},
+        ]
+        self.history = self.history[-MAX_HISTORY:]  # even, so it still starts on a question
+        return answer
 
     def _ask(self, question: str) -> str:
         self.history.append({"role": "user", "content": question})
@@ -744,23 +902,9 @@ class Babayo:
 
             last_error = None
             for name, args in calls:
-                if isinstance(args, str):
-                    try:
-                        args = json.loads(args)
-                    except json.JSONDecodeError:
-                        args = {}
-                args = args or {}
-                if self.verbose:
-                    print(f"  🔧 {name}({json.dumps(args)[:200]})")
-                fn = self.dispatch.get(name)
-                try:
-                    result = fn(args) if fn else {"error": f"Unknown tool {name}"}
-                except (TypeError, ValueError) as e:
-                    result = {"error": f"Bad arguments for {name}: {e}"}
+                result = self._run_tool(name, args)
                 if isinstance(result, dict) and result.get("error"):
                     last_error = result["error"]
-                if self.verbose:
-                    print(f"     -> {json.dumps(result, default=str)[:200]}")
                 tool_message = {
                     "role": "tool",
                     "tool_name": name,
@@ -807,22 +951,23 @@ def get_babayo() -> Babayo:
 
 def main():
     p = argparse.ArgumentParser(
-        description=f"{BOT_NAME} — JAC Accounts chatbot (Hermes 3 via Ollama)"
+        description=f"{BOT_NAME} — JAC Accounts chatbot (Claude or Ollama)"
     )
-    p.add_argument("--model", default=DEFAULT_MODEL)
+    p.add_argument("--provider", choices=PROVIDERS, default=default_provider())
+    p.add_argument("--model", help="Model name; defaults to the provider's model")
     p.add_argument(
         "--report", action="store_true", help="Generate one full report and exit"
     )
     p.add_argument("-v", "--verbose", action="store_true", help="Show tool calls")
     args = p.parse_args()
 
-    bot = Babayo(BabayoDB(), args.model, args.verbose)
+    bot = Babayo(BabayoDB(), args.model, args.verbose, args.provider)
 
     if args.report:
         print(bot.ask(REPORT_PROMPT))
         return
 
-    print(f"{BOT_NAME} ready ({args.model}). Type 'report', a question, or 'exit'.\n")
+    print(f"{BOT_NAME} ready ({bot.provider}: {bot.model}). Type 'report', a question, or 'exit'.\n")
     while True:
         try:
             q = input("You: ").strip()
