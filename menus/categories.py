@@ -1,6 +1,7 @@
 expense = [
     "🍔Food",
     "🛒Shopping",
+    "🚗Fuel",
     "🚗Transport",
     "🏠Rent",
     "🎉Entertainment",
@@ -13,7 +14,7 @@ expense = [
     "⚙️Maintenance",
     "🧾Taxes",
     "💳Debt Payment",
-    "🐾Pet Care",
+    "👨‍👦‍👦Parents",
     "🌿Personal Care",
     "👗Clothing",
     "🍿Subscriptions",
@@ -24,8 +25,9 @@ expense = [
 ]
 income = [
     "💼Salary",
+    "💰Rental Income",
+    "💵Business Income",
     "🎁Gifts",
-    "💰Freelance",
     "💼Initial Balance",
 ]
 investment = [
