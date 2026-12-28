@@ -17,77 +17,8 @@
 
 <div class="container">
 
-  <p class="lede">
-    Recommended split of your total balance, converted into
-    <strong>{{ currencies.label(display_currency) }}</strong>.
-  </p>
-
-  <div class="tiles">
-    <div class="tile">
-      <span class="label">01 / 04 &middot; 30%</span>
-      <h3>Emergency Fund</h3>
-      <p>Savings set aside for unexpected expenses like medical bills or job loss.</p>
-      <div class="figure">{{ (total_balance * 30 / 100) | money(display_currency) }}</div>
-    </div>
-    <div class="tile">
-      <span class="label">02 / 04 &middot; 20%</span>
-      <h3>Short-Term Goals</h3>
-      <p>Goals to achieve within 1–3 years (travel, gadgets, small investments).</p>
-      <div class="figure">{{ (total_balance * 20 / 100) | money(display_currency) }}</div>
-    </div>
-    <div class="tile">
-      <span class="label">03 / 04 &middot; 30%</span>
-      <h3>Long-Term Goals</h3>
-      <p>Big-picture plans like retirement, home ownership, or education funds.</p>
-      <div class="figure">{{ (total_balance * 30 / 100) | money(display_currency) }}</div>
-    </div>
-    <div class="tile">
-      <span class="label">04 / 04 &middot; 20%</span>
-      <h3>Insurance Fund</h3>
-      <p>For Insurance and all types of non refundable money.</p>
-      <div class="figure">{{ (total_balance * 20 / 100) | money(display_currency) }}</div>
-    </div>
-  </div>
-
-  {% if totals_by_currency | length > 1 %}
-  <div class="row block">
-    <div class="col-12">
-      <div class="section-head">
-        <span class="kicker">Holdings by currency</span>
-        <span class="rule"></span>
-      </div>
-      <table class="trans-table">
-        <thead>
-          <tr>
-            <th>Currency</th>
-            <th>Balance</th>
-            <th>In {{ display_currency }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for code, amount in totals_by_currency.items() %}
-          <tr>
-            <td>{{ currencies.label(code) }}</td>
-            <td>{{ amount | money(code) }}</td>
-            <td>
-              {% if code == display_currency %}
-                {{ amount | money(display_currency) }}
-              {% elif rates and rates.get(code ~ '>' ~ display_currency) %}
-                {{ (amount * rates[code ~ '>' ~ display_currency]) | money(display_currency) }}
-              {% else %}
-                <a href="/exchange">rate needed</a>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-  {% endif %}
-
   <!-- Income and expense trend -->
-  <div class="viz-root block">
+  <div class="viz-root" style="margin-bottom: 64px;">
     <div class="section-head">
       <span class="kicker">Trends</span>
       <span class="rule"></span>
@@ -197,6 +128,76 @@
       </details>
     </div>
   </div>
+
+  <p class="lede">
+    Recommended split of your total balance, converted into
+    <strong>{{ currencies.label(display_currency) }}</strong>.
+  </p>
+
+  <div class="tiles">
+    <div class="tile">
+      <span class="label">01 / 04 &middot; 30%</span>
+      <h3>Emergency Fund</h3>
+      <p>Savings set aside for unexpected expenses like medical bills or job loss.</p>
+      <div class="figure">{{ (total_balance * 30 / 100) | money(display_currency) }}</div>
+    </div>
+    <div class="tile">
+      <span class="label">02 / 04 &middot; 20%</span>
+      <h3>Short-Term Goals</h3>
+      <p>Goals to achieve within 1–3 years (travel, gadgets, small investments).</p>
+      <div class="figure">{{ (total_balance * 20 / 100) | money(display_currency) }}</div>
+    </div>
+    <div class="tile">
+      <span class="label">03 / 04 &middot; 30%</span>
+      <h3>Long-Term Goals</h3>
+      <p>Big-picture plans like retirement, home ownership, or education funds.</p>
+      <div class="figure">{{ (total_balance * 30 / 100) | money(display_currency) }}</div>
+    </div>
+    <div class="tile">
+      <span class="label">04 / 04 &middot; 20%</span>
+      <h3>Insurance Fund</h3>
+      <p>For Insurance and all types of non refundable money.</p>
+      <div class="figure">{{ (total_balance * 20 / 100) | money(display_currency) }}</div>
+    </div>
+  </div>
+
+  {% if totals_by_currency | length > 1 %}
+  <div class="row block">
+    <div class="col-12">
+      <div class="section-head">
+        <span class="kicker">Holdings by currency</span>
+        <span class="rule"></span>
+      </div>
+      <table class="trans-table">
+        <thead>
+          <tr>
+            <th>Currency</th>
+            <th>Balance</th>
+            <th>In {{ display_currency }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for code, amount in totals_by_currency.items() %}
+          <tr>
+            <td>{{ currencies.label(code) }}</td>
+            <td>{{ amount | money(code) }}</td>
+            <td>
+              {% if code == display_currency %}
+                {{ amount | money(display_currency) }}
+              {% elif rates and rates.get(code ~ '>' ~ display_currency) %}
+                {{ (amount * rates[code ~ '>' ~ display_currency]) | money(display_currency) }}
+              {% else %}
+                <a href="/exchange">rate needed</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
 </div>
 
 </div>
