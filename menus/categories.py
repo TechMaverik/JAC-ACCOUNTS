@@ -39,11 +39,11 @@ investment = [
 ]
 
 transfer = [
+    "🏦Bank Transfer",
     "📈Stocks",
     "🏠Real Estate",
     "💼Mutual Funds",
     "💎Precious Metals",
     "🪙Cryptocurrency",
-    "🏦Bank Transfer",
     "💸Cash Withdrawal",
 ]
