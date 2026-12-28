@@ -51,8 +51,10 @@ def transaction_form_context(handlers):
 def dashboard():
     handlers = Handlers()
     expensesitems, incomeitems, transferitems = handlers.fetch_all_transaction_items()
+    this_year = date_module.today().year
     return render_template(
         "dashboard.html",
+        expense_years=handlers.fetch_expense_years([this_year, this_year - 1]),
         expensesitems=expensesitems,
         incomeitems=incomeitems,
         transferitems=transferitems,

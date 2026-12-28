@@ -23,12 +23,16 @@ expense = [
     "🛠️Repairs",
     "🚿Hygiene",
 ]
+# An account's opening balance is recorded as income so the balance adds up,
+# but it is not money earned: trends and rates leave it out.
+INITIAL_BALANCE = "💼Initial Balance"
+
 income = [
     "💼Salary",
     "💰Rental Income",
     "💵Business Income",
     "🎁Gifts",
-    "💼Initial Balance",
+    INITIAL_BALANCE,
 ]
 investment = [
     "📈Stocks",

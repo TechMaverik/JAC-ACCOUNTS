@@ -14,6 +14,7 @@ from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
 
 from database import mongo
+from menus import categories
 
 # amount is stored as text, as it was in SQLite. Text that is not a number
 # counts as zero instead of failing the whole aggregation.
@@ -319,12 +320,15 @@ class Mapper:
         ]
         return expenses, income, transfer
 
-    def _totals_by_date(self, collection):
+    def _totals_by_date(self, collection, exclude_categories=()):
         # Trend series exclude the legs written by a transfer: moving your own
         # money between accounts is neither income nor expense.
+        match = {"source": "direct"}
+        if exclude_categories:
+            match["category"] = {"$nin": list(exclude_categories)}
         rows = self.db[collection].aggregate(
             [
-                {"$match": {"source": "direct"}},
+                {"$match": match},
                 {
                     "$group": {
                         "_id": {"date": "$date", "currency": "$currency"},
@@ -337,10 +341,58 @@ class Mapper:
         return [(row["_id"]["date"], row["_id"]["currency"], row["total"]) for row in rows]
 
     def select_income_by_date(self):
-        return self._totals_by_date(mongo.INCOME)
+        # An opening balance is money already held, not money earned.
+        return self._totals_by_date(
+            mongo.INCOME, exclude_categories=[categories.INITIAL_BALANCE]
+        )
 
     def select_expense_by_date(self):
         return self._totals_by_date(mongo.EXPENSE)
+
+    def _by_month_category(self, collection, year, exclude_categories=()):
+        """(month 'YYYY-MM', category, currency, total, count) for one year.
+
+        Transfer legs are left out, as in the trend series.
+        """
+        match = {"source": "direct", "date": {"$regex": "^%04d-" % int(year)}}
+        if exclude_categories:
+            match["category"] = {"$nin": list(exclude_categories)}
+        rows = self.db[collection].aggregate(
+            [
+                {"$match": match},
+                {
+                    "$group": {
+                        "_id": {
+                            "month": {"$substrCP": ["$date", 0, 7]},
+                            "category": "$category",
+                            "currency": "$currency",
+                        },
+                        "total": {"$sum": AMOUNT},
+                        "count": {"$sum": 1},
+                    }
+                },
+                {"$sort": {"_id.month": ASCENDING, "_id.category": ASCENDING}},
+            ]
+        )
+        return [
+            (
+                row["_id"]["month"],
+                row["_id"].get("category"),
+                row["_id"].get("currency"),
+                row["total"],
+                row["count"],
+            )
+            for row in rows
+        ]
+
+    def select_expense_by_month_category(self, year):
+        return self._by_month_category(mongo.EXPENSE, year)
+
+    def select_income_by_month_category(self, year):
+        # An opening balance is money already held, not money earned.
+        return self._by_month_category(
+            mongo.INCOME, year, exclude_categories=[categories.INITIAL_BALANCE]
+        )
 
     @staticmethod
     def _debt_row(doc):

@@ -112,6 +112,9 @@ class Handlers:
     def fetch_income_expense_trend(self, display_currency=None):
         return self.service.income_expense_trend(display_currency)
 
+    def fetch_expense_years(self, years, display_currency=None):
+        return self.service.expense_years(years, display_currency)
+
     def total_income_expenses(self, display_currency=None):
         return self.service.total_income_expenses(display_currency)
 

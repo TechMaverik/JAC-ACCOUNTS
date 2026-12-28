@@ -539,8 +539,10 @@
     .viz-legend .key { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px;
                        letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
     .viz-legend .stroke { width: 18px; height: 2px; }
+    .viz-legend .swatch { width: 10px; height: 10px; border-radius: 2px; }
     .viz-plot { position: relative; margin-top: 18px; }
     .viz-plot svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .viz-plot svg[hidden] { display: none; }
     .viz-plot svg text { font-family: var(--mono); }
     .viz-plot svg:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
     .viz-tooltip {
@@ -557,6 +559,22 @@
     .viz-empty { color: var(--muted); font-style: italic; padding: 44px 0; text-align: center; }
     .viz-note { color: var(--body); font-size: 15px; margin: 14px 0 0 0; padding-left: 12px; border-left: 2px solid var(--warn); }
     .viz-table { margin-top: 20px; }
+    .viz-section { margin-top: 64px; }
+    .viz-stats.tiles.stats { margin: 24px 0 0 0; }
+    .viz-stats.tiles.stats .value { font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; }
+    .viz-subhead { margin: 32px 0 10px 0; }
+    .viz-cat { display: grid; grid-template-columns: minmax(110px, 210px) minmax(40px, 1fr) auto auto;
+               gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .viz-cat .name { font-size: 16px; color: var(--ink); overflow-wrap: anywhere; }
+    .viz-cat .track { height: 10px; }
+    .viz-cat .bar { height: 100%; min-width: 2px; background: var(--series-expense); border-radius: 0 4px 4px 0; }
+    .viz-cat .bar.income { background: var(--series-income); }
+    .viz-cat .amount, .viz-cat .share { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums;
+                                        text-align: right; }
+    .viz-cat .amount { color: var(--ink); }
+    .viz-cat .share { color: var(--muted); min-width: 52px; }
+    .viz-cat .count { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+                      text-transform: uppercase; color: var(--muted); margin-top: 2px; }
 
     /* ---------- BABAYO CHAT ---------- */
 

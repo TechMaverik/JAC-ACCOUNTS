@@ -26,6 +26,17 @@
     </div>
     <div class="viz-filters">
       <div class="field">
+        <label for="vizYear">Year</label>
+        <select id="vizYear">
+          <option value="0" selected>All years</option>
+          {% for item in expense_years.years %}
+          <option value="{{ item.year }}">
+            {{ item.year }} &middot; {{ "current year" if loop.first else "previous year" }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
         <label for="vizRange">Date range</label>
         <select id="vizRange">
           <option value="0" selected>All time</option>
@@ -43,13 +54,54 @@
       </div>
     </div>
 
+    <!-- Savings rate and expense rate -->
+    <div class="viz-card">
+      <div class="viz-head">
+        <div>
+          <h3 class="viz-title">Weekly savings rate and expense rate</h3>
+          <p class="viz-sub">
+            Share of each week's income kept and spent, in %. Weeks run
+            Wednesday to Tuesday; weeks with no income are skipped, and the
+            current week appears once it is complete.
+          </p>
+        </div>
+        <div class="viz-legend">
+          <span class="key"><span class="stroke" style="background: var(--series-savings);"></span> Savings rate</span>
+          <span class="key"><span class="stroke" style="background: var(--series-expense);"></span> Expense rate</span>
+        </div>
+      </div>
+
+      <div class="viz-plot">
+        <svg id="rateChart" viewBox="0 0 820 300" preserveAspectRatio="xMidYMid meet"
+             role="img" tabindex="0"
+             aria-label="Line chart of weekly savings rate and expense rate, as a percentage of that week's income. Use the arrow keys to read each week, or open the table view below."></svg>
+        <div class="viz-tooltip" id="rateTooltip" hidden></div>
+        <div class="viz-empty" id="rateEmpty" hidden>No income in this range, so the rates cannot be worked out.</div>
+      </div>
+
+      <details class="viz-table">
+        <summary>Table view</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Week of</th>
+              <th class="num">Savings rate</th>
+              <th class="num">Expense rate</th>
+            </tr>
+          </thead>
+          <tbody id="rateTableBody"></tbody>
+        </table>
+      </details>
+    </div>
+
+    <!-- Income and expense trend chart -->
     <div class="viz-card">
       <div class="viz-head">
         <div>
           <h3 class="viz-title">Income and expense trend</h3>
           <p class="viz-sub">
             Totals per date in {{ currencies.label(trend.currency) }}.
-            Transfers between your own accounts are excluded.
+            Transfers between your own accounts and opening balances are excluded.
           </p>
         </div>
         <div class="viz-legend">
@@ -89,43 +141,93 @@
       </details>
     </div>
 
-    <!-- Savings rate and expense rate -->
-    <div class="viz-card">
-      <div class="viz-head">
-        <div>
-          <h3 class="viz-title">Weekly savings rate and expense rate</h3>
-          <p class="viz-sub">
-            Share of each week's income kept and spent, in %. Weeks run Monday
-            to Sunday; weeks with no income are skipped.
-          </p>
-        </div>
-        <div class="viz-legend">
-          <span class="key"><span class="stroke" style="background: var(--series-savings);"></span> Savings rate</span>
-          <span class="key"><span class="stroke" style="background: var(--series-expense);"></span> Expense rate</span>
+    <!-- Income and expenses by year -->
+    <div class="viz-section">
+      <div class="section-head">
+        <span class="kicker">Income and expenses by year</span>
+        <span class="rule"></span>
+        <span class="kicker">{{ expense_years.currency }}</span>
+      </div>
+      <div class="viz-filters">
+        <div class="field">
+          <label for="yearSelect">Year</label>
+          <select id="yearSelect">
+            {% for item in expense_years.years %}
+            <option value="{{ loop.index0 }}" {% if loop.first %}selected{% endif %}>
+              {{ item.year }} &middot; {{ "current year" if loop.first else "previous year" }}
+            </option>
+            {% endfor %}
+          </select>
         </div>
       </div>
 
-      <div class="viz-plot">
-        <svg id="rateChart" viewBox="0 0 820 300" preserveAspectRatio="xMidYMid meet"
-             role="img" tabindex="0"
-             aria-label="Line chart of weekly savings rate and expense rate, as a percentage of that week's income. Use the arrow keys to read each week, or open the table view below."></svg>
-        <div class="viz-tooltip" id="rateTooltip" hidden></div>
-        <div class="viz-empty" id="rateEmpty" hidden>No income in this range, so the rates cannot be worked out.</div>
-      </div>
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3 class="viz-title" id="yearTitle">Income and expenses</h3>
+            <p class="viz-sub">
+              What came in and what went out each month, and where, in
+              {{ currencies.label(expense_years.currency) }}.
+              Transfers between your own accounts and opening balances are excluded.
+            </p>
+          </div>
+          <div class="viz-legend">
+            <span class="key"><span class="swatch" style="background: var(--series-income);"></span> Income</span>
+            <span class="key"><span class="swatch" style="background: var(--series-expense);"></span> Expense</span>
+          </div>
+        </div>
 
-      <details class="viz-table">
-        <summary>Table view</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Week of</th>
-              <th class="num">Savings rate</th>
-              <th class="num">Expense rate</th>
-            </tr>
-          </thead>
-          <tbody id="rateTableBody"></tbody>
-        </table>
-      </details>
+        <div class="viz-empty" id="yearEmpty" hidden>No data</div>
+
+        <div id="yearBody">
+          <div class="tiles stats viz-stats">
+            <div class="tile"><span class="label">Total income</span><div class="value" id="yearIncome"></div></div>
+            <div class="tile"><span class="label">Total spent</span><div class="value" id="yearTotal"></div></div>
+            <div class="tile"><span class="label">Net (income − spent)</span><div class="value" id="yearNet"></div></div>
+            <div class="tile"><span class="label">Top expense category</span><div class="value" id="yearTop"></div></div>
+          </div>
+
+          <div class="section-head viz-subhead">
+            <span class="kicker">By month</span>
+            <span class="rule"></span>
+          </div>
+          <div class="viz-plot">
+            <svg id="yearChart" viewBox="0 0 820 300" preserveAspectRatio="xMidYMid meet"
+                 role="img" tabindex="0"
+                 aria-label="Bar chart of income and expense totals for each month of the selected year. Use the arrow keys to read each month, or open the table view below."></svg>
+            <div class="viz-tooltip" id="yearTooltip" hidden></div>
+          </div>
+
+          <div class="section-head viz-subhead">
+            <span class="kicker">Expenses by category</span>
+            <span class="rule"></span>
+          </div>
+          <div id="yearCategories"></div>
+
+          <div class="section-head viz-subhead">
+            <span class="kicker">Income by category</span>
+            <span class="rule"></span>
+          </div>
+          <div id="yearIncomeCategories"></div>
+
+          <p class="viz-note" id="yearNote" hidden></p>
+
+          <details class="viz-table">
+            <summary>Table view</summary>
+            <table>
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th class="num">Income</th>
+                  <th class="num">Expense</th>
+                  <th class="num">Net</th>
+                </tr>
+              </thead>
+              <tbody id="yearTableBody"></tbody>
+            </table>
+          </details>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -224,6 +326,7 @@
     var tableBody = document.getElementById("vizTableBody");
     var rangeSelect = document.getElementById("vizRange");
     var grainSelect = document.getElementById("vizGrain");
+    var yearFilter = document.getElementById("vizYear");
 
     var view = [];      // the rows the chart and table both read
     var geometry = null;
@@ -263,12 +366,21 @@
         return long ? short + " " + d.getUTCFullYear() : short;
     }
 
+    // A chosen year is the whole range: 1 January to 31 December. The
+    // date range filter only applies while "All years" is selected.
+    function pickedYear() {
+        return Number(yearFilter.value) || 0;
+    }
+
     function buildView() {
         var days = Number(rangeSelect.value);
         var grain = grainSelect.value;
         var rows = POINTS.slice();
 
-        if (days > 0) {
+        var year = pickedYear();
+        if (year) {
+            rows = rows.filter(function (row) { return String(row.date).slice(0, 4) === String(year); });
+        } else if (days > 0) {
             var cutoff = Date.now() - days * 86400000;
             rows = rows.filter(function (row) { return parseDay(row.date) >= cutoff; });
         }
@@ -345,6 +457,9 @@
 
         if (!view.length) {
             chart.setAttribute("hidden", "hidden");
+            empty.textContent = pickedYear()
+                ? "No data for " + pickedYear()
+                : "No transactions yet — add one to see the trend.";
             empty.hidden = false;
             geometry = null;
             return;
@@ -624,7 +739,7 @@
     // ---- Savings rate and expense rate ---------------------------------
     // Both are shares of a week's income: savings = (income - expense) / income
     // and expense = expense / income. The chart follows the date range filter
-    // but is always grouped by week (Monday to Sunday).
+    // but is always grouped by week (Wednesday to Tuesday).
     var RATE_SERIES = [
         { key: "savings", name: "Savings rate", color: "var(--series-savings)" },
         { key: "spent", name: "Expense rate", color: "var(--series-expense)" }
@@ -645,15 +760,36 @@
         }) + "%";
     }
 
+    var DAY_MS = 86400000;
+    var WEEK_START_DAY = 3;  // Wednesday (0 = Sunday)
+
+    function weekStart(time) {
+        var offset = (new Date(time).getUTCDay() - WEEK_START_DAY + 7) % 7;
+        return time - offset * DAY_MS;
+    }
+
     function buildRateView() {
         var days = Number(rangeSelect.value);
-        var cutoff = days > 0 ? Date.now() - days * 86400000 : -Infinity;
+        // Dates are handled as UTC midnights, so "today" is the local
+        // calendar date expressed the same way.
+        var now = new Date();
+        var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        // The range starts on a week boundary, so the oldest week shown is
+        // never a partial one.
+        var year = pickedYear();
+        var cutoff = !year && days > 0 ? weekStart(today - days * DAY_MS) : -Infinity;
+        // A week still in progress would plot a misleading partial rate.
+        var currentWeek = weekStart(today);
         var weeks = {};
         var order = [];
         POINTS.forEach(function (row) {
             var time = parseDay(row.date);
             if (time < cutoff) { return; }
-            var start = time - ((new Date(time).getUTCDay() + 6) % 7) * 86400000;
+            var start = weekStart(time);
+            if (start >= currentWeek) { return; }
+            // A week belongs to the year it starts in, so one that straddles
+            // New Year is kept whole rather than split.
+            if (year && new Date(start).getUTCFullYear() !== year) { return; }
             if (!weeks[start]) {
                 weeks[start] = { time: start, income: 0, expense: 0 };
                 order.push(start);
@@ -685,6 +821,9 @@
 
         if (!rateView.length) {
             rateChart.setAttribute("hidden", "hidden");
+            rateEmpty.textContent = pickedYear()
+                ? "No data for " + pickedYear()
+                : "No income in this range, so the rates cannot be worked out.";
             rateEmpty.hidden = false;
             rateGeometry = null;
             return;
@@ -895,11 +1034,312 @@
         }
     });
 
+    // ---- Income and expenses by year ----------------------------------
+    // One year at a time: monthly income and expense as paired bars, then
+    // each side split by category. A year with neither shows "No data".
+    var YEARS = {{ expense_years.years | tojson }};
+
+    var yearSelect = document.getElementById("yearSelect");
+    var yearChart = document.getElementById("yearChart");
+    var yearTooltip = document.getElementById("yearTooltip");
+    var yearEmpty = document.getElementById("yearEmpty");
+    var yearBody = document.getElementById("yearBody");
+    var yearTitle = document.getElementById("yearTitle");
+    var yearCategories = document.getElementById("yearCategories");
+    var yearIncomeCategories = document.getElementById("yearIncomeCategories");
+    var yearTableBody = document.getElementById("yearTableBody");
+    var yearNote = document.getElementById("yearNote");
+
+    var YM = { top: 26, right: 16, bottom: 34, left: 68 };
+    var YEAR_W = W - YM.left - YM.right;
+    var YEAR_H = H - YM.top - YM.bottom;
+    var yearData = null;
+    var yearGeometry = null;
+    var yearCursor = null;
+
+    function plural(count, word) {
+        return count.toLocaleString() + " " + word + (count === 1 ? "" : "s");
+    }
+
+    function signed(value) {
+        return (value < 0 ? "−" : "") + money(Math.abs(value));
+    }
+
+    function renderCategories(host, series, modifier) {
+        host.textContent = "";
+        if (!series.categories.length) {
+            var none = document.createElement("div");
+            none.className = "viz-empty";
+            none.textContent = "No data";
+            host.appendChild(none);
+            return;
+        }
+        // Ranked bars sharing one scale within the list.
+        var largest = series.categories[0].total;
+        series.categories.forEach(function (category) {
+            var row = document.createElement("div");
+            row.className = "viz-cat";
+            var name = document.createElement("div");
+            name.className = "name";
+            name.textContent = category.name;
+            var count = document.createElement("span");
+            count.className = "count";
+            count.textContent = plural(category.count, "transaction");
+            name.appendChild(count);
+            var track = document.createElement("div");
+            track.className = "track";
+            var bar = document.createElement("div");
+            bar.className = "bar " + modifier;
+            bar.style.width = (largest > 0 ? (category.total / largest) * 100 : 0) + "%";
+            track.appendChild(bar);
+            var amount = document.createElement("div");
+            amount.className = "amount";
+            amount.textContent = money(category.total);
+            var share = document.createElement("div");
+            share.className = "share";
+            share.textContent = percent(series.total > 0 ? (category.total / series.total) * 100 : 0);
+            row.appendChild(name);
+            row.appendChild(track);
+            row.appendChild(amount);
+            row.appendChild(share);
+            host.appendChild(row);
+        });
+    }
+
+    function renderYear() {
+        yearData = YEARS[Number(yearSelect.value)] || null;
+        yearChart.textContent = "";
+        yearCategories.textContent = "";
+        yearIncomeCategories.textContent = "";
+        yearTableBody.textContent = "";
+        yearGeometry = null;
+        hideYearTooltip();
+        if (!yearData) { return; }
+
+        var income = yearData.income;
+        var expense = yearData.expense;
+        yearTitle.textContent = "Income and expenses in " + yearData.year;
+
+        if (yearData.unconverted.length) {
+            yearNote.textContent = yearData.unconverted.join(", ") +
+                " amounts are missing a rate to " + {{ expense_years.currency | tojson }} +
+                " and are not included.";
+            yearNote.hidden = false;
+        } else {
+            yearNote.hidden = true;
+        }
+
+        if (!income.count && !expense.count) {
+            yearEmpty.hidden = false;
+            yearBody.hidden = true;
+            return;
+        }
+        yearEmpty.hidden = true;
+        yearBody.hidden = false;
+
+        document.getElementById("yearIncome").textContent = money(income.total);
+        document.getElementById("yearTotal").textContent = money(expense.total);
+        document.getElementById("yearNet").textContent = signed(income.total - expense.total);
+        document.getElementById("yearTop").textContent =
+            expense.categories.length ? expense.categories[0].name : "—";
+
+        // Paired monthly bars on one shared scale. All twelve months keep
+        // their slot, so a quiet month reads as a gap rather than vanishing.
+        var peak = 0;
+        for (var m = 0; m < 12; m++) {
+            peak = Math.max(peak, income.months[m], expense.months[m]);
+        }
+        var top = niceCeiling(peak);
+        var slot = YEAR_W / 12;
+        var barW = Math.min(18, slot * 0.3);
+        var gap = 2;
+        function yOf(value) { return YM.top + YEAR_H - (YEAR_H * value) / top; }
+        var centres = [];
+        for (var c = 0; c < 12; c++) { centres.push(YM.left + slot * (c + 0.5)); }
+        yearGeometry = { centres: centres, yOf: yOf, half: barW + gap / 2 };
+
+        for (var t = 0; t <= 4; t++) {
+            var tick = (top * t) / 4;
+            var y = yOf(tick);
+            yearChart.appendChild(element("line", {
+                x1: YM.left, y1: y, x2: YM.left + YEAR_W, y2: y,
+                stroke: t === 0 ? "var(--viz-axis)" : "var(--viz-grid)", "stroke-width": 1
+            }));
+            yearChart.appendChild(textNode(YM.left - 10, y + 4, compact(tick),
+                                           "var(--viz-ink-muted)", "end", 11));
+        }
+
+        var base = yOf(0);
+        function drawBar(x, value, color, id) {
+            if (value <= 0) { return; }
+            var yTop = yOf(value);
+            // Rounded at the data end only; square where it meets the baseline.
+            var r = Math.min(4, barW / 2, base - yTop);
+            yearChart.appendChild(element("path", {
+                d: "M" + x + " " + base + "V" + (yTop + r) +
+                   "Q" + x + " " + yTop + " " + (x + r) + " " + yTop +
+                   "H" + (x + barW - r) +
+                   "Q" + (x + barW) + " " + yTop + " " + (x + barW) + " " + (yTop + r) +
+                   "V" + base + "Z",
+                fill: color, id: id
+            }));
+        }
+        centres.forEach(function (centre, index) {
+            yearChart.appendChild(textNode(centre, base + 22, MONTHS[index],
+                                           "var(--viz-ink-muted)", "middle", 11));
+            drawBar(centre - gap / 2 - barW, income.months[index],
+                    "var(--series-income)", "yearBar-income-" + index);
+            drawBar(centre + gap / 2, expense.months[index],
+                    "var(--series-expense)", "yearBar-expense-" + index);
+        });
+
+        // One capture rect per month, the full height of the plot.
+        centres.forEach(function (centre, index) {
+            var hit = element("rect", {
+                x: YM.left + slot * index, y: YM.top, width: slot, height: YEAR_H,
+                fill: "transparent", "pointer-events": "all"
+            });
+            hit.addEventListener("pointermove", function () { showYearAt(index); });
+            yearChart.appendChild(hit);
+        });
+
+        renderCategories(yearCategories, expense, "expense");
+        renderCategories(yearIncomeCategories, income, "income");
+
+        centres.forEach(function (centre, index) {
+            var tr = document.createElement("tr");
+            var cells = [
+                MONTHS[index] + " " + yearData.year,
+                money(income.months[index]),
+                money(expense.months[index]),
+                signed(income.months[index] - expense.months[index])
+            ];
+            cells.forEach(function (value, column) {
+                var td = document.createElement("td");
+                if (column) { td.className = "num"; }
+                td.textContent = value;
+                tr.appendChild(td);
+            });
+            yearTableBody.appendChild(tr);
+        });
+    }
+
+    function dimYearBars(active) {
+        for (var index = 0; index < 12; index++) {
+            ["income", "expense"].forEach(function (key) {
+                var bar = document.getElementById("yearBar-" + key + "-" + index);
+                if (bar) { bar.setAttribute("opacity", active === null || active === index ? 1 : 0.45); }
+            });
+        }
+    }
+
+    function showYearAt(index) {
+        if (!yearGeometry || !yearData) { return; }
+        yearCursor = index;
+        dimYearBars(index);
+        var income = yearData.income;
+        var expense = yearData.expense;
+
+        yearTooltip.textContent = "";
+        var when = document.createElement("div");
+        when.className = "when";
+        when.textContent = MONTHS[index] + " " + yearData.year;
+        yearTooltip.appendChild(when);
+
+        function addRow(value, label, color) {
+            var line = document.createElement("div");
+            line.className = "row";
+            if (color) {
+                var key = document.createElement("span");
+                key.className = "stroke";
+                key.style.background = color;
+                line.appendChild(key);
+            }
+            var amount = document.createElement("span");
+            amount.className = "value";
+            amount.textContent = value;
+            var name = document.createElement("span");
+            name.className = "name";
+            name.textContent = label;
+            line.appendChild(amount);
+            line.appendChild(name);
+            yearTooltip.appendChild(line);
+        }
+
+        addRow(money(income.months[index]), "Income", "var(--series-income)");
+        addRow(money(expense.months[index]), "Expense", "var(--series-expense)");
+        addRow(signed(income.months[index] - expense.months[index]), "Net", null);
+        // The month's three largest expense categories.
+        expense.categories
+            .filter(function (category) { return category.months[index] > 0; })
+            .sort(function (a, b) { return b.months[index] - a.months[index]; })
+            .slice(0, 3)
+            .forEach(function (category) { addRow(money(category.months[index]), category.name, null); });
+
+        yearTooltip.hidden = false;
+        // Sits beside the pair of bars, never over it: right of it, or left
+        // when there is no room.
+        var ctm = yearChart.getScreenCTM();
+        if (!ctm) { return; }
+        var half = yearGeometry.half;
+        var host = yearChart.parentNode.getBoundingClientRect();
+        function screenOf(x, y) {
+            var point = yearChart.createSVGPoint();
+            point.x = x;
+            point.y = y;
+            return point.matrixTransform(ctm);
+        }
+        var y = yearGeometry.yOf(Math.max(income.months[index], expense.months[index]));
+        var right = screenOf(yearGeometry.centres[index] + half, y);
+        var left = right.x - host.left + 10;
+        if (left + yearTooltip.offsetWidth > host.width) {
+            left = screenOf(yearGeometry.centres[index] - half, y).x - host.left
+                 - yearTooltip.offsetWidth - 10;
+        }
+        yearTooltip.style.left = Math.max(0, left) + "px";
+        yearTooltip.style.top = Math.max(0, right.y - host.top - 10) + "px";
+    }
+
+    function hideYearTooltip() {
+        yearTooltip.hidden = true;
+        yearCursor = null;
+        dimYearBars(null);
+    }
+
+    yearChart.addEventListener("pointerleave", hideYearTooltip);
+    yearChart.addEventListener("blur", hideYearTooltip);
+    yearChart.addEventListener("keydown", function (event) {
+        if (!yearGeometry) { return; }
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            var step = event.key === "ArrowRight" ? 1 : -1;
+            showYearAt(yearCursor === null
+                ? (step > 0 ? 0 : 11)
+                : Math.min(11, Math.max(0, yearCursor + step)));
+            event.preventDefault();
+        } else if (event.key === "Home") {
+            showYearAt(0); event.preventDefault();
+        } else if (event.key === "End") {
+            showYearAt(11); event.preventDefault();
+        } else if (event.key === "Escape") {
+            hideYearTooltip();
+        }
+    });
+    yearSelect.addEventListener("change", renderYear);
+
+    yearFilter.addEventListener("change", function () {
+        // With a year chosen the date range has nothing left to narrow.
+        if (pickedYear()) { rangeSelect.value = "0"; }
+        rangeSelect.disabled = !!pickedYear();
+        render();
+    });
     rangeSelect.addEventListener("change", render);
     grainSelect.addEventListener("change", render);
-    window.addEventListener("resize", function () { hideTooltip(); hideRateTooltip(); });
+    window.addEventListener("resize", function () {
+        hideTooltip(); hideRateTooltip(); hideYearTooltip();
+    });
 
     render();
+    renderYear();
 })();
 </script>
 

@@ -500,6 +500,87 @@ class Service:
             "unconverted": unconverted,
         }
 
+    def _year_series(self, rows, display_currency, unconverted):
+        """Monthly totals and a category split from by-month-category rows."""
+        months = [0.0] * 12
+        counts = [0] * 12
+        by_category = {}
+        for month, category, currency, total, count in rows:
+            try:
+                index = int(str(month)[5:7]) - 1
+            except ValueError:
+                continue
+            if not 0 <= index < 12:
+                continue
+            currency = currencies.normalise(currency)
+            converted = self.convert(total or 0.0, currency, display_currency)
+            if converted is None:
+                if currency not in unconverted:
+                    unconverted.append(currency)
+                continue
+            months[index] += converted
+            counts[index] += count
+            entry = by_category.setdefault(
+                category or "Uncategorised",
+                {"total": 0.0, "count": 0, "months": [0.0] * 12},
+            )
+            entry["total"] += converted
+            entry["count"] += count
+            entry["months"][index] += converted
+
+        split = [
+            {
+                "name": name,
+                "total": round(entry["total"], 2),
+                "count": entry["count"],
+                "months": [round(value, 2) for value in entry["months"]],
+            }
+            for name, entry in by_category.items()
+        ]
+        split.sort(key=lambda item: item["total"], reverse=True)
+        return {
+            "months": [round(value, 2) for value in months],
+            "counts": counts,
+            "categories": split,
+            "total": round(sum(months), 2),
+            "count": sum(counts),
+        }
+
+    def expense_years(self, years, display_currency=None):
+        """Income and expense detail for each year.
+
+        Each side carries monthly totals and a category split. Amounts are
+        converted into one currency; transfers between your own accounts and
+        opening balances are left out.
+        """
+        display_currency = currencies.normalise(
+            display_currency or self.get_display_currency()
+        )
+        result = []
+        for year in years:
+            unconverted = []
+            result.append(
+                {
+                    "year": year,
+                    "expense": self._year_series(
+                        self.mapper.select_expense_by_month_category(year),
+                        display_currency,
+                        unconverted,
+                    ),
+                    "income": self._year_series(
+                        self.mapper.select_income_by_month_category(year),
+                        display_currency,
+                        unconverted,
+                    ),
+                    "unconverted": unconverted,
+                }
+            )
+        return {
+            "years": result,
+            "currency": display_currency,
+            "symbol": currencies.symbol(display_currency),
+        }
+
     def total_income_expenses(self, display_currency=None):
         """Income, expense and net totals converted into one currency."""
         trend = self.income_expense_trend(display_currency)
